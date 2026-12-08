@@ -37,79 +37,194 @@
     display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
   .taps{font-variant-numeric:tabular-nums}
   footer{color:var(--ink2);font-size:11.5px;text-align:center;margin-top:22px}
+  label{display:block;font-size:12.5px;color:var(--ink2);margin:0 0 6px}
+  input{width:100%;padding:11px 12px;border-radius:10px;border:1px solid var(--line);
+    background:transparent;color:var(--ink);font:inherit;font-size:15px;outline:none;
+    transition:border-color .18s;margin-bottom:14px}
+  input:focus{border-color:var(--accent)}
+  .err{color:var(--bad);font-size:12.5px;min-height:18px;margin:-6px 0 10px}
+  .hint{color:var(--ink2);font-size:11.5px;margin-top:14px;line-height:1.5}
+  .bar{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px}
+  .bar b{font-size:12.5px;font-weight:500;color:var(--ink2);word-break:break-all}
+  .bar button{width:auto;padding:6px 12px;font-size:12.5px;flex:0 0 auto}
+  [hidden]{display:none !important}
 </style>
 </head>
 <body>
-<h1>冒烟测试</h1>
-<div class="sub">手机上打开这一页，看到的信息就是用它判断的：网络、时间、渲染、JS、存储。</div>
 
-<div class="card">
-  <div class="verdict"><span class="dot" id="vdot"></span><span id="vtext">正在自检…</span></div>
-</div>
+<section id="gate">
+  <h1>登录</h1>
+  <div class="sub">这页只有登记过的公司邮箱能看。</div>
+  <div class="card">
+    <label for="email">公司邮箱</label>
+    <input id="email" type="email" inputmode="email" autocomplete="username"
+           placeholder="name@thermofisher.com" spellcheck="false">
+    <label for="pw">密码</label>
+    <input id="pw" type="password" autocomplete="current-password" placeholder="••••••••">
+    <div class="err" id="err"></div>
+    <button class="primary" id="loginBtn">登录</button>
+    <div class="hint">校验在本机浏览器完成，不上传任何输入。</div>
+  </div>
+</section>
 
-<div class="card">
-  <div class="row"><span>打开时间</span><span id="now">—</span></div>
-  <div class="row"><span>时区</span><span id="tz">—</span></div>
-  <div class="row"><span>视口</span><span id="vp">—</span></div>
-  <div class="row"><span>在线状态</span><span id="online">—</span></div>
-  <div class="row"><span>本地存储</span><span id="ls">—</span></div>
-  <div class="row"><span>页面自取</span><span id="self">检测中…</span></div>
-  <div class="row"><span>触摸支持</span><span id="touch">—</span></div>
-  <div class="row"><span>UA</span><span id="ua" class="mono">—</span></div>
-</div>
+<section id="app" hidden>
+  <div class="bar">
+    <b id="whoami"></b>
+    <button id="logout">退出</button>
+  </div>
 
-<div class="card">
-  <div class="row"><span>点击计数</span><span class="taps" id="taps">0</span></div>
-  <button class="primary" id="tapBtn" style="margin-top:12px">点我一下</button>
-  <button id="reload" style="margin-top:8px">重新自检</button>
-</div>
+  <h1>冒烟测试</h1>
+  <div class="sub">手机上打开这一页，看到的信息就是用它判断的：网络、时间、渲染、JS、存储。</div>
 
-<footer>静态页 · 无外部依赖 · 无第三方请求</footer>
+  <div class="card">
+    <div class="verdict"><span class="dot" id="vdot"></span><span id="vtext">正在自检…</span></div>
+  </div>
+
+  <div class="card">
+    <div class="row"><span>打开时间</span><span id="now">—</span></div>
+    <div class="row"><span>时区</span><span id="tz">—</span></div>
+    <div class="row"><span>视口</span><span id="vp">—</span></div>
+    <div class="row"><span>在线状态</span><span id="online">—</span></div>
+    <div class="row"><span>本地存储</span><span id="ls">—</span></div>
+    <div class="row"><span>页面自取</span><span id="self">检测中…</span></div>
+    <div class="row"><span>触摸支持</span><span id="touch">—</span></div>
+    <div class="row"><span>UA</span><span id="ua" class="mono">—</span></div>
+  </div>
+
+  <div class="card">
+    <div class="row"><span>点击计数</span><span class="taps" id="taps">0</span></div>
+    <button class="primary" id="tapBtn" style="margin-top:12px">点我一下</button>
+    <button id="reload" style="margin-top:8px">重新自检</button>
+  </div>
+
+  <footer>静态页 · 无外部依赖 · 无第三方请求</footer>
+</section>
 
 <script>
 (function(){
+  "use strict";
+
+  var ALLOWED_EMAIL = "haifeng.gao@thermofisher.com";
+  var SALT = "smoke-gate-v1::";
+  var PW_HASH = "5e12b79d53ace5ec2aeaa112dacf3338cd3802bb393a33d13b39285ebb31e045";
+  var KEY = "smoke.session";
+
   var $ = function(id){ return document.getElementById(id); };
+  var pad = function(n){ return n < 10 ? "0" + n : "" + n; };
 
-  function pad(n){ return n < 10 ? "0" + n : "" + n; }
-
-  var t = new Date();
-  $("now").textContent = t.getFullYear() + "-" + pad(t.getMonth()+1) + "-" + pad(t.getDate())
-    + " " + pad(t.getHours()) + ":" + pad(t.getMinutes()) + ":" + pad(t.getSeconds());
-  $("tz").textContent = (Intl.DateTimeFormat().resolvedOptions().timeZone || "未知")
-    + " (UTC" + (t.getTimezoneOffset() > 0 ? "-" : "+")
-    + Math.abs(t.getTimezoneOffset() / 60) + ")";
-  $("vp").textContent = window.innerWidth + " × " + window.innerHeight
-    + " @ DPR " + (window.devicePixelRatio || 1);
-  $("online").textContent = navigator.onLine ? "在线" : "离线";
-  $("touch").textContent = ("ontouchstart" in window) ? "支持（触摸屏）" : "不支持（鼠标）";
-  $("ua").textContent = navigator.userAgent;
-
-  var lsOk = false;
-  try { localStorage.setItem("__smoke", "1"); lsOk = localStorage.getItem("__smoke") === "1";
-        localStorage.removeItem("__smoke"); } catch(e) { lsOk = false; }
-  $("ls").textContent = lsOk ? "可读写" : "不可用（隐私模式？）";
-
-  var taps = 0;
-  $("tapBtn").addEventListener("click", function(){
-    taps++; $("taps").textContent = taps;
-    if (navigator.vibrate) { navigator.vibrate(12); }
-  });
-  $("reload").addEventListener("click", function(){ location.reload(); });
-
-  var selfOk = false;
-  fetch(location.pathname, { method: "GET", cache: "no-store" })
-    .then(function(r){ selfOk = r.ok; $("self").textContent = r.ok ? "HTTP 200，可读取" : ("HTTP " + r.status); judge(); })
-    .catch(function(e){ $("self").textContent = "失败：" + (e && e.message ? e.message : "网络错误"); judge(); });
-
-  function judge(){
-    var items = [selfOk, lsOk, !!$("vp").textContent];
-    var pass = items.every(Boolean);
-    $("vdot").className = "dot " + (pass ? "ok" : "bad");
-    $("vtext").textContent = pass
-      ? "页面正常：网络、渲染、JS、存储全部通过"
-      : "有项目未通过，看上面哪一行标红";
+  function sha256(text){
+    if (window.isSecureContext && crypto.subtle) {
+      return crypto.subtle.digest("SHA-256", new TextEncoder().encode(text))
+        .then(function(buf){
+          return Array.prototype.map.call(new Uint8Array(buf), function(b){
+            return ("0" + b.toString(16)).slice(-2);
+          }).join("");
+        });
+    }
+    return Promise.reject(new Error("需要 HTTPS 才能校验"));
   }
-  judge();
+
+  function showApp(email){
+    $("gate").hidden = true;
+    $("app").hidden = false;
+    $("whoami").textContent = email;
+    boot();
+  }
+
+  function showGate(){
+    $("app").hidden = true;
+    $("gate").hidden = false;
+    $("pw").value = "";
+    $("err").textContent = "";
+    $("email").focus();
+  }
+
+  function attempt(){
+    var email = ($("email").value || "").trim().toLowerCase();
+    var pw = $("pw").value || "";
+    $("err").textContent = "";
+
+    if (email !== ALLOWED_EMAIL) { $("err").textContent = "这个邮箱没有登记"; return; }
+    if (!pw) { $("err").textContent = "请输入密码"; return; }
+
+    $("loginBtn").textContent = "校验中…";
+    $("loginBtn").disabled = true;
+
+    sha256(SALT + pw).then(function(h){
+      $("loginBtn").textContent = "登录";
+      $("loginBtn").disabled = false;
+      if (h === PW_HASH) {
+        try { sessionStorage.setItem(KEY, email); } catch(e) {}
+        showApp(email);
+      } else {
+        $("err").textContent = "密码不对";
+        $("pw").value = "";
+        $("pw").focus();
+      }
+    }).catch(function(e){
+      $("loginBtn").textContent = "登录";
+      $("loginBtn").disabled = false;
+      $("err").textContent = e.message || "校验失败";
+    });
+  }
+
+  $("loginBtn").addEventListener("click", attempt);
+  $("pw").addEventListener("keydown", function(e){ if (e.key === "Enter") attempt(); });
+  $("email").addEventListener("keydown", function(e){ if (e.key === "Enter") $("pw").focus(); });
+
+  $("logout").addEventListener("click", function(){
+    try { sessionStorage.removeItem(KEY); } catch(e) {}
+    showGate();
+  });
+
+  var booted = false;
+  function boot(){
+    if (booted) return;
+    booted = true;
+
+    var t = new Date();
+    $("now").textContent = t.getFullYear() + "-" + pad(t.getMonth()+1) + "-" + pad(t.getDate())
+      + " " + pad(t.getHours()) + ":" + pad(t.getMinutes()) + ":" + pad(t.getSeconds());
+    $("tz").textContent = (Intl.DateTimeFormat().resolvedOptions().timeZone || "未知")
+      + " (UTC" + (t.getTimezoneOffset() > 0 ? "-" : "+")
+      + Math.abs(t.getTimezoneOffset() / 60) + ")";
+    $("vp").textContent = window.innerWidth + " × " + window.innerHeight
+      + " @ DPR " + (window.devicePixelRatio || 1);
+    $("online").textContent = navigator.onLine ? "在线" : "离线";
+    $("touch").textContent = ("ontouchstart" in window) ? "支持（触摸屏）" : "不支持（鼠标）";
+    $("ua").textContent = navigator.userAgent;
+
+    var lsOk = false;
+    try { localStorage.setItem("__smoke", "1"); lsOk = localStorage.getItem("__smoke") === "1";
+          localStorage.removeItem("__smoke"); } catch(e) { lsOk = false; }
+    $("ls").textContent = lsOk ? "可读写" : "不可用（隐私模式？）";
+
+    var taps = 0;
+    $("tapBtn").addEventListener("click", function(){
+      taps++; $("taps").textContent = taps;
+      if (navigator.vibrate) { navigator.vibrate(12); }
+    });
+    $("reload").addEventListener("click", function(){ location.reload(); });
+
+    var selfOk = false;
+    fetch(location.pathname, { method: "GET", cache: "no-store" })
+      .then(function(r){ selfOk = r.ok;
+        $("self").textContent = r.ok ? "HTTP 200，可读取" : ("HTTP " + r.status); judge(); })
+      .catch(function(e){ $("self").textContent = "失败：" + (e && e.message ? e.message : "网络错误"); judge(); });
+
+    function judge(){
+      var pass = selfOk && lsOk;
+      $("vdot").className = "dot " + (pass ? "ok" : "bad");
+      $("vtext").textContent = pass
+        ? "页面正常：网络、渲染、JS、存储全部通过"
+        : "有项目未通过，看上面哪一行标红";
+    }
+    judge();
+  }
+
+  var saved = null;
+  try { saved = sessionStorage.getItem(KEY); } catch(e) {}
+  if (saved === ALLOWED_EMAIL) { showApp(saved); } else { showGate(); }
 })();
 </script>
 </body>
